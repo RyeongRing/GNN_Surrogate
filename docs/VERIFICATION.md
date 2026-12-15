@@ -5,6 +5,12 @@ Original manuscript files, archived result JSONs, network inputs and trained
 checkpoints were not edited. Verification used local checks without training or
 new SWMM runs; publication is a separate source-only step.
 
+## v1.1.1 - 2026-12-15
+
+Identifier and comment renames in `scripts/obs_comparison_20261211.py` and one
+label string in `scripts/aggregate_final_20261211.py`; no change to computations.
+Re-checked with `py_compile`, the unit tests and the exporter `--check`.
+
 ## v1.1.0 - 2026-12-15
 
 All checks ran locally from the release root with Python 3.11.15 and

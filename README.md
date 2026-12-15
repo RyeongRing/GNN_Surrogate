@@ -9,6 +9,12 @@ A graph neural network (GNN) framework for emulating Storm Water Management Mode
 (SWMM) nodal-depth dynamics and evaluating internal consistency, uncertainty, and
 cross-catchment transfer.
 
+## v1.1.1 - 2026-12-15
+
+Maintenance release. Renames internal rule labels in the observation-comparison
+script to descriptive names (pre-event reference level, nonresponse screening).
+Computations and outputs are unchanged apart from the renamed JSON keys.
+
 ## v1.1.0 - 2026-12-15
 
 This source release adds the time-aligned rainfall pipeline, gated rain-conditioned

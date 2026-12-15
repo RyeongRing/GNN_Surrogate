@@ -2,7 +2,7 @@
 
 Pre-registration: the private observation-comparison protocol (written before any result).
 
-Rows (same 9 stations, same 10-min grid, same R13 reference level, same R11 sensor QC, same mask):
+Rows (same 9 stations, same 10-min grid, same pre-event reference level, same nonresponse screening, same mask):
   obs           observed dH (10-min mean of raw samples; ref = median raw [start-2h, start-1h))
   swmm_k        teacher SWMM (landcover_strict, 8,480 nodes) at set k*, native 10-min report values
   swmm_k_t100   same teacher reduced to the GNN's T_out=100 grid (memmap y) and linearly mapped back
@@ -65,7 +65,7 @@ SPLIT_EVENTS = {"2022": ["E050", "E009", "E010", "E011", "E012", "E013"],
 MEMMAP_SPLIT = {"2022": "val_modelsel", "2024": "test_temporal"}
 N_SETS, LEAD_STEPS, STEP = 50, 6, pd.Timedelta(minutes=10)
 MIN_BASELINE, MIN_POINTS, PEAK_THR = 30, 6, 0.02
-R11_P95_MAX, R11_OTHERS_MIN = 0.03, 0.15
+NONRESP_P95_MAX, NONRESP_OTHERS_MIN = 0.03, 0.15
 REPORTING_SET = 7
 N_BOOT, BOOT_SEED = 2000, 0
 
@@ -100,8 +100,8 @@ def obs_event(e):
     return df
 
 
-def obs_dh_r13(ser, e):
-    """R13: ref = median raw [start-2h, start-1h) (>=30); dH = 10-min means over [start, end+6h]."""
+def obs_dh_preevent(ser, e):
+    """Pre-event reference level: ref = median raw [start-2h, start-1h) (>=30); dH = 10-min means over [start, end+6h]."""
     start, rs, end = window(e)
     b = ser.loc[(ser.index >= rs - pd.Timedelta(hours=1)) & (ser.index < rs)].dropna()
     if len(b) < MIN_BASELINE:
@@ -113,8 +113,8 @@ def obs_dh_r13(ser, e):
     return ev - float(np.median(b.to_numpy(dtype=float)))
 
 
-def r11_table(event_ids, cat):
-    """R11 exactly as obs_qc_nonresponse_20261120.response_table (old [start-1h, start) reference)."""
+def nonresponse_table(event_ids, cat):
+    """Nonresponse screening exactly as obs_qc_nonresponse_20261120.response_table (old [start-1h, start) reference)."""
     rows = []
     for eid in event_ids:
         e = cat[eid]
@@ -135,13 +135,13 @@ def r11_table(event_ids, cat):
     df = pd.DataFrame(rows, columns=["event", "station", "p95_m"])
     df["others_median_p95_m"] = [df[(df.event == r.event) & (df.station != r.station)].p95_m.median()
                                  for r in df.itertuples()]
-    df["excluded"] = (df.p95_m < R11_P95_MAX) & (df.others_median_p95_m >= R11_OTHERS_MIN)
+    df["excluded"] = (df.p95_m < NONRESP_P95_MAX) & (df.others_median_p95_m >= NONRESP_OTHERS_MIN)
     return df
 
 
-def r11_flags(event_ids, cat):
-    """R11 flags computed here, cross-checked with the recalibration's fixed lists (fixed list wins)."""
-    df = r11_table(event_ids, cat)
+def nonresponse_flags(event_ids, cat):
+    """Nonresponse flags computed here, cross-checked with the recalibration's fixed lists (fixed list wins)."""
+    df = nonresponse_table(event_ids, cat)
     mine = {(r.event, r.station) for r in df[df.excluded].itertuples()}
     fixed, covered = set(), set()
     for p in QC_FIXED:
@@ -349,7 +349,7 @@ def select_k_star(cat):
     for split_ids in SPLIT_EVENTS.values():
         assert not set(split_ids) & set(ids)
     log(f"k* selection: {len(ids)} calib events of the GNN train split")
-    drop, _, check = r11_flags(ids, cat)
+    drop, _, check = nonresponse_flags(ids, cat)
     sse = np.zeros(N_SETS); sst = np.zeros(N_SETS); rsum = np.zeros(N_SETS); rn = np.zeros(N_SETS)
     n_pairs, used_events = 0, set()
     for j, eid in enumerate(ids):
@@ -362,7 +362,7 @@ def select_k_star(cat):
         for k, s in enumerate(STATIONS):
             if (eid, s) in drop or s not in obs:
                 continue
-            od = obs_dh_r13(obs[s], e)
+            od = obs_dh_preevent(obs[s], e)
             if od is None:
                 continue
             common = od.index.intersection(times)
@@ -370,7 +370,7 @@ def select_k_star(cat):
                 continue
             o = od.loc[common].to_numpy(dtype=float)
             ti = times.get_indexer(common)
-            sim = T[:, k, ti].astype(float) - T[:, k, :1].astype(float)        # (50, n) R13 ref
+            sim = T[:, k, ti].astype(float) - T[:, k, :1].astype(float)        # (50, n) pre-event reference
             sse += ((sim - o) ** 2).sum(1); sst += float(((o - o.mean()) ** 2).sum())
             if np.std(o) > 1e-9:
                 ok = sim.std(1) > 1e-9
@@ -384,12 +384,12 @@ def select_k_star(cat):
     tab = tab.sort_values(["pooled_nse", "mean_pair_r"], ascending=False, key=lambda c: c.round(6) if c.name == "pooled_nse" else c)
     tab["rank"] = np.arange(1, N_SETS + 1)
     k_star = int(tab.iloc[0]["set"])
-    rec = {"k_star": k_star, "score": "within-pair-centred pooled NSE (teacher vs obs), R13 reference, R11 QC, 9 stations",
+    rec = {"k_star": k_star, "score": "within-pair-centred pooled NSE (teacher vs obs), pre-event reference level, nonresponse screening, 9 stations",
            "events": ids, "n_events_with_pairs": len(used_events), "n_pairs": n_pairs,
            "k_star_pooled_nse": float(nse[k_star]), "k_star_mean_pair_r": float(rmean[k_star]),
            "set7_rank": int(tab.loc[tab.set == REPORTING_SET, "rank"].iloc[0]),
            "set7_pooled_nse": float(nse[REPORTING_SET]),
-           "params_k_star": None, "r11_excluded": sorted(map(list, drop)), "r11_check_vs_fixed_lists": check}
+           "params_k_star": None, "nonresponse_excluded": sorted(map(list, drop)), "nonresponse_check_vs_fixed_lists": check}
     with np.load(ENS_DIR / ids[0] / f"{k_star:03d}.npz", allow_pickle=True) as d:
         rec["params_k_star"] = dict(zip(["n_conduit", "n_imperv", "dstore_imperv", "dstore_perv",
                                          "inf_max", "inf_min", "inf_decay"], map(float, d["param_set"])))
@@ -400,7 +400,7 @@ def select_k_star(cat):
 
 def build_pairs(split, cat, k_star, grid, with_gnn, exclude_extra=()):
     ids = SPLIT_EVENTS[split]
-    drop, _, check = r11_flags(ids, cat)
+    drop, _, check = nonresponse_flags(ids, cat)
     drop = set(drop) | set(exclude_extra)
     pairs = []
     for eid in ids:
@@ -417,7 +417,7 @@ def build_pairs(split, cat, k_star, grid, with_gnn, exclude_extra=()):
         for k, s in enumerate(STATIONS):
             if (eid, s) in drop or s not in obs:
                 continue
-            od = obs_dh_r13(obs[s], e)
+            od = obs_dh_preevent(obs[s], e)
             if od is None:
                 continue
             tk, ref_k = teacher_series(eid, e, k_star, k)
@@ -614,7 +614,7 @@ def main():
             rows = (ROWS_MAIN if with_gnn else ["swmm_k", "swmm_k_t100", "v8tucx_B"])
             sens_rows = (["gnn_k_ref0", "swmm_7", "swmm_7_t100", "gnn_7"] if with_gnn else ["swmm_7", "swmm_7_t100"])
             res = evaluate(pairs, rows + sens_rows, with_gnn, rng)
-            res["r11_check"] = check
+            res["nonresponse_check"] = check
             v8_pub = PUBLISHED_V8["2024_S2" if vname.startswith("S2") else split]
             res["v8tucx_reproduction"] = {"recomputed_pooled_nse": res["pooled"]["v8tucx_B"]["nse_pooled"],
                                           "published": v8_pub}
@@ -624,7 +624,7 @@ def main():
             lines = [f"k* = set {k_star} (selected on {len(rec['events'])} calib events of the train split; "
                      f"calib pooled NSE {rec['k_star_pooled_nse']:.3f}).",
                      f"Ensemble: `{ens}` ({summary['model_meta']}).",
-                     f"R11 excluded here: {check['fixed_list_pairs'] or 'none'}" + (f"; extra: {list(extra)}" if extra else ""),
+                     f"Nonresponse exclusions here: {check['fixed_list_pairs'] or 'none'}" + (f"; extra: {list(extra)}" if extra else ""),
                      f"v8tucx reproduction: recomputed {res['v8tucx_reproduction']['recomputed_pooled_nse']:.3f} vs published {v8_pub}.",
                      "" if with_gnn else "GNN rows withheld for 2024 (run with --final for the one final evaluation)."]
             write_md(out / f"table_{key}.md", f"Observation comparison — {split} ({vname})", res, rows, with_gnn, lines)

@@ -695,7 +695,7 @@ def resolve_placeholder(argument, report):
     external = (("cited study", "Literature verification is outside eval JSON"),
                 ("bellinge", "Bellinge transfer/coverage diagnostics are outside these eval JSONs"),
                 ("observation", "Observation common-mask scores and main seed ID are absent from eval JSON"),
-                ("r13/r11", "Observation common-mask scores and main seed ID are absent from eval JSON"),
+                ("nonresponse screening", "Observation common-mask scores and main seed ID are absent from eval JSON"),
                 ("redraw", "Figure regeneration is not a scalar aggregation"),
                 ("regenerate", "Figure regeneration is not a scalar aggregation"),
                 ("inference", "Runtime benchmark measurements are absent from eval JSON"),
