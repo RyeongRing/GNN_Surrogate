@@ -1,7 +1,7 @@
 """Regenerate the two-panel Bellinge transfer figure for the
 gauge-and-timestamp-corrected backbone (Loop 300, seed 42).
 
-Panel (a): designated headline NSE bars (0.1413 zero-shot, 0.7759 fine-tuned)
+Panel (a): designated headline NSE bars from private reporting constants
 against the Seocho-gu in-domain reference.
 Panel (b): one held-out event/node hydrograph. The node is a *representative
 well-fitting* node -- among nodes whose peak reference depth >= 20 cm, the one
@@ -38,12 +38,6 @@ import src.analysis.generate_fig9_bellinge_two_panel_corrected as two_panel
 # ---- Patch the base module's constants to the gauge401fix backbone ----
 base.BACKBONE_LOOP = 300
 base.CONFIG = "configs/config_gauge401_fix_v1.yaml"
-base.STAGE1_NSE = 0.1413
-base.STAGE1_RMSE = 34.05
-base.STAGE2_NSE = 0.7759
-base.STAGE2_RMSE = 17.39
-base.SEOCHO_NSE = 0.6649
-base.SEOCHO_RMSE = 11.89
 
 OUTPUT = Path("paper/figures/fig8_bellinge_transfer.png")
 METRICS_OUTPUT = Path("results/timecorrected_v2/fig9_bellinge_two_panel_gauge401fix_metrics.json")
@@ -98,6 +92,7 @@ def main() -> None:
                                 "Provide the original cache or explicitly use --recompute.")
     if CACHE.exists() and args.recompute and not args.overwrite_cache:
         raise FileExistsError("Use a new --cache path or explicitly --overwrite-cache")
+    base.load_display_constants("bellinge_gauge401fix_metrics")
     device = base.get_device("auto")
     with open(base.CONFIG, encoding="utf-8") as handle:
         config = yaml.safe_load(handle)

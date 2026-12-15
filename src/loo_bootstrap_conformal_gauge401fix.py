@@ -1,8 +1,6 @@
 """Leave-one-event-out calibration and event-bootstrap sensitivity for the
 conformal quantile, rerun on the gauge-and-timestamp-corrected primary model
-(loop 300, seed 42), replacing the pre-correction diagnostics cited in the
-manuscript (q_hat 8.8-11.4cm across LOO folds; bootstrap CI 7.1-14.4cm for
-q_hat; 95% CI 0.820-0.919 for test coverage).
+(loop 300, seed 42), replacing the earlier calibration diagnostics.
 
 Methodology (matches the pre-correction analysis being replaced):
   - 7 val_conformal (2023) events, ~50 samples/event.

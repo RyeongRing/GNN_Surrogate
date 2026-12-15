@@ -1,7 +1,7 @@
 """Fig 6 (Q1/Q4 representative-node hydrographs with 90% PI band), rerun on
 the gauge-and-timestamp-corrected primary model (Loop 300, seed 42).
 
-Replaces the earlier style-only draft (generate_fig6_prediction_intervals_style.py,
+Replaces the earlier style-only layout (generate_fig6_prediction_intervals_style.py,
 which used loop24 pre-correction placeholder data and never finished a
 successful run). This version:
   - Loads the actual gauge401fix backbone (config_gauge401_fix_v1.yaml, Loop 300).
@@ -22,7 +22,7 @@ successful run). This version:
     per-timestep-vector convention as src/evaluate.py and
     src/pernode_coverage_gauge401fix.py (NOT a single pooled scalar), so the
     reported overall PICR_90 can be checked against the manuscript's headline
-    number (0.869 overall on test_temporal).
+    number recorded in the private evaluation JSON.
   - Selects representative Q1 (shallowest) / Q4 (deepest) nodes by the same
     depth+coverage-distance rule used throughout this project
     (generate_uq_template_matched.representative_node): within the quartile,
@@ -169,13 +169,14 @@ def main():
     covered = (test_true >= lower) & (test_true <= upper)
 
     # --- sanity check against the headline pipeline (results/pernode_coverage_gauge401fix.json,
-    # results/timecorrected_v2/eval_gauge401fix_loop300_test_temporal.json: PICR_90=0.8690,
-    # mean width 20.39 cm) ---
+    # see the saved evaluation JSON) ---
     overall_picr = float(covered.mean())
     overall_width_cm = float((upper - lower).mean()) * 100
-    print(f"Overall PICR_90 (this run) = {overall_picr:.4f}  (headline: 0.8690)")
-    print(f"Overall mean interval width (this run) = {overall_width_cm:.2f} cm  (headline: 20.39 cm)")
-    if abs(overall_picr - 0.8690) > 0.01:
+    print(f"Overall PICR_90 (this run) = {overall_picr:.4f}")
+    print(f"Overall mean interval width (this run) = {overall_width_cm:.2f} cm")
+    from src.data.private_constants import private_constants
+    reference_picr = private_constants("archived_coverage_metrics", ("PICR_90",))["PICR_90"]
+    if abs(overall_picr - reference_picr) > 0.01:
         print("WARNING: overall PICR_90 differs from the headline value by more than 0.01 -- "
               "investigate before treating this figure as consistent with Section 4.4.")
 

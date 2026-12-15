@@ -2,10 +2,9 @@
 
 Reads results/timecorrected_v2/calibration/calibration_multimetric_50sets.csv
 (mean_r per set, behavioral flag) and the threshold from
-results/timecorrected_v2/calibration/calibration_audit.json, replacing the
-legacy 0.458-threshold figure. Simple ranked-bar style matching the caption
-in main_corrected_v2.tex: 50th-percentile threshold separates 25 behavioural
-(blue) from 25 non-behavioural (grey) sets. Output filename is suffixed
+results/timecorrected_v2/calibration/calibration_audit.json. A ranked-bar
+style shows the input threshold, behavioural flags and sample counts.
+Behavioural sets are blue and non-behavioural sets grey. Output filename is suffixed
 _corrected_v2 so the original figure is left untouched.
 """
 from __future__ import annotations
@@ -48,6 +47,8 @@ def main() -> None:
     threshold = float(audit["behavioral_screening"]["threshold_r"])
     n_behavioral = int(audit["behavioral_screening"]["n_behavioral"])
     n_total = int(audit["behavioral_screening"]["n_total"])
+    n_usable = int(audit["n_usable_events"])
+    n_pairs = sum(qc["n_pairs"] for qc in audit["event_qc"].values() if qc["status"] == "valid")
 
     with CSV_PATH.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
@@ -71,7 +72,7 @@ def main() -> None:
                label=f"50th-percentile threshold ($r$ = {threshold:.3f})")
 
     ax.set_xlabel("Parameter set rank (by mean Pearson $r$)")
-    ax.set_ylabel("Mean Pearson $r$ (61 usable calibration events)")
+    ax.set_ylabel(f"Mean Pearson $r$ ({n_usable} usable calibration events)")
     ax.set_xticks([])
     ax.set_ylim(min(values) - 0.02, max(values) + 0.02)
     ax.grid(axis="y", color="#E5E9EC", linewidth=0.8, zorder=0)
@@ -86,10 +87,10 @@ def main() -> None:
         plt.Line2D([0], [0], color=THRESHOLD_COLOR, linestyle=(0, (3, 2)), linewidth=1.5,
                    label=f"Threshold ($r$ = {threshold:.3f})"),
     ]
-    ax.legend(handles=handles, loc="lower left", frameon=True, framealpha=0.95)
+    ax.legend(handles=handles, loc="upper right", frameon=True, framealpha=0.95)
 
     ax.set_title(
-        "Timestamp-corrected protocol: 738 station-event pairs, 61 usable calibration events",
+        f"Timestamp-corrected protocol: {n_pairs} station-event pairs, {n_usable} usable calibration events",
         fontsize=11, color="#555555",
     )
 

@@ -1,10 +1,26 @@
 """Synthetic regressions for the fail-closed source-only export."""
 
 from pathlib import Path
-import tempfile
+from contextlib import contextmanager
+import shutil
 import unittest
+import uuid
 
 from scripts.build_source_release import collect_public_files, export_snapshot, validate_public_path
+
+
+@contextmanager
+def synthetic_directory():
+    """Use inherited workspace permissions for Windows sandbox compatibility."""
+    root = Path(__file__).resolve().parents[1]
+    path = root / (".synthetic-test-" + uuid.uuid4().hex)
+    path.mkdir()
+    try:
+        yield str(path)
+    finally:
+        if path.resolve().parent != root:
+            raise ValueError("Synthetic cleanup must stay inside the test repository")
+        shutil.rmtree(path)
 
 
 class PublicExportTests(unittest.TestCase):
@@ -23,7 +39,7 @@ class PublicExportTests(unittest.TestCase):
                 validate_public_path(name)
 
     def test_unlisted_files_and_history_never_copied(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with synthetic_directory() as temp:
             root = Path(temp) / "working"
             root.mkdir()
             (root / "PUBLIC_FILES.txt").write_text("README.md\n", encoding="utf-8")
@@ -40,7 +56,7 @@ class PublicExportTests(unittest.TestCase):
                 export_snapshot(root, root / "export")
 
     def test_binary_and_credential_content_rejected(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with synthetic_directory() as temp:
             root = Path(temp)
             (root / "PUBLIC_FILES.txt").write_text("README.md\n", encoding="utf-8")
             for content in (b"binary\x00fixture", ("ghp_" + "x" * 36).encode()):

@@ -85,3 +85,29 @@ Figure 8 additionally needs its original prediction cache with
 `test_event_ids`, and `dt_seconds_per_sample`. The cache supports plot-only
 reproduction. A new fine-tuning run is a separate execution, not the original
 illustration. Only load trusted NPZ/checkpoint files: the legacy formats use pickle.
+
+
+## External study-derived constants
+
+Study-derived feature means and fixed display/check values are not distributed.
+Provide `data/private_reporting_constants.json`, or set
+`GNN_SWMM_PRIVATE_CONSTANTS` to an authorized JSON file. There are no fallback
+values. The required groups are:
+
+- `bellinge_feature_means`: four numbers in order `dstore_perv`, `inf_max`,
+  `inf_min`, `inf_decay`, computed from the source training parameter sets.
+- `bellinge_loop24_metrics` and `bellinge_gauge401fix_metrics`: objects with keys
+  `STAGE1_NSE`, `STAGE1_RMSE`, `STAGE2_NSE`, `STAGE2_RMSE`, `STAGE3_NSE`,
+  `CAL_SCALE_A`, `CAL_OFFSET_B`, `SEOCHO_NSE`, `SEOCHO_RMSE`. The latter profile
+  uses the earlier loop values for fields not changed by that historical plot.
+  These groups are needed only by the archived figure renderers.
+- `observed_reference_metrics`: object with keys `2022`, `2024`, `2024_S2`,
+  containing the independently archived observation-comparison reference scores.
+
+Use the authorized historical results and preprocessing records as the source of
+these values. This externalization changes where constants are read; the feature
+masking, arithmetic, plotting and comparison formulas remain the same. The current
+Bellinge renderer reads its metrics from its supplied prediction cache instead.
+
+The archived interval trajectory renderer additionally requires an
+`archived_coverage_metrics` object with key `PICR_90` from its saved evaluation.

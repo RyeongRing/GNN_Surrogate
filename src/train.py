@@ -108,7 +108,8 @@ def build_dataloaders(config: Dict, regime_id: str):
     adapter_kwargs = {}
     if "report_lead_steps" in data_cfg:
         from src.data.swmm_dataset_timecorrected import TimeCorrectedSWMMGraphDataset
-        dataset_cls = TimeCorrectedSWMMGraphDataset
+        dataset_cls = (SWMMGraphDataset if issubclass(SWMMGraphDataset, TimeCorrectedSWMMGraphDataset)
+                       else TimeCorrectedSWMMGraphDataset)
         adapter_kwargs["report_lead_steps"] = data_cfg["report_lead_steps"]
 
     dataset = dataset_cls(

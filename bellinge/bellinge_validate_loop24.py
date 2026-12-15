@@ -1,5 +1,5 @@
 """
-Bellinge (Odense, Denmark) 독립 검증 파이프라인 — Loop 24 (GIS-strict, current primary) 버전.
+Bellinge (Odense, Denmark) Loop 24: archived earlier-protocol helper (GIS-strict).
 
 paper_002/bellinge_validate.py 를 paper_002_update 컨텍스트로 이식한 사본.
 변경점은 경로 상수(BELLINGE_*)를 paper_002의 기존 데이터로 절대경로 지정한 것과
@@ -64,18 +64,20 @@ BELLINGE_CAT   = Path("results/bellinge_event_catalog_loop24.json")
 # .inp에 반영되지 않아 SWMM 결과에 전혀 영향을 주지 않는 "유령" 파라미터다.
 # Bellinge는 nopervious 모델이라 dstore_perv/inf_max/inf_min/inf_decay
 # 네 파라미터 모두 SWMM 결과(node_depth/link_flow)에는 전혀 영향을 주지
-# 않으므로, 물리적으로 무의미한 변동 대신 서초구 50-set 학습 앙상블의
-# 평균값으로 고정(masking)한다 -- 아래 네 값은
-# latin_hypercube_sample(PARAM_RANGES, 50, seed=42) 실측 평균과 일치.
-BELLINGE_PARAM_RANGES = {
-    "n_conduit":     (0.010, 0.015),   # Manning's n 관거 (Bellinge 실측 범위와 근접, .inp에 반영됨)
-    "n_imperv":      (0.010, 0.015),   # 서초구 학습 분포 유지, .inp에 반영됨
-    "dstore_imperv": (1.5,   3.5),     # 서초구 학습 분포 유지, .inp에 반영됨
-    "dstore_perv":   (5.0033, 5.0033), # 서초구 50-set 학습 평균으로 고정 (.inp 미반영, 물리적으로 무의미)
-    "inf_max":       (140.14, 140.14), # 서초구 50-set 학습 평균으로 고정 (.inp 미반영, 물리적으로 무의미)
-    "inf_min":       (0.5148, 0.5148), # 서초구 50-set 학습 평균으로 고정 (.inp 미반영, 물리적으로 무의미)
-    "inf_decay":     (0.2750, 0.2750), # 서초구 50-set 학습 평균으로 고정 (.inp 미반영, 물리적으로 무의미)
-}
+# 않으므로, 물리적으로 무의미한 변동 대신 비공개 학습 평균으로 고정(masking)한다.
+def bellinge_param_ranges():
+    """Load fixed feature means only when constructing simulation parameters."""
+    from src.data.private_constants import private_constants
+
+    means = private_constants("bellinge_feature_means")
+    ranges = {
+        "n_conduit": (0.010, 0.015),  # Manning's n 관거, .inp에 반영됨
+        "n_imperv": (0.010, 0.015),   # 서초구 학습 분포 유지, .inp에 반영됨
+        "dstore_imperv": (1.5, 3.5), # 서초구 학습 분포 유지, .inp에 반영됨
+    }
+    for key, value in zip(("dstore_perv", "inf_max", "inf_min", "inf_decay"), means, strict=True):
+        ranges[key] = (value, value)
+    return ranges
 
 
 def parse_args() -> argparse.Namespace:
@@ -519,8 +521,8 @@ def evaluate_bellinge_gnn(model, dataset, config: Dict, device,
     Loop N 모델로 Bellinge 추론 → 메트릭 산출.
 
     Depth scale calibration:
-      Bellinge 깊이 스케일(평균 2.56m)이 서초구 학습 범위(0.06-0.15m)를 크게
-      벗어남. n_cal개 SWMM reference 샘플로 affine calibration(y = a*x + b)을
+      두 유역의 동적 깊이 스케일 차이를 보정하기 위해
+      n_cal개 SWMM reference 샘플로 affine calibration(y = a*x + b)을
       피팅 후 나머지 (N-n_cal)개 샘플로 독립 평가.
     """
     import torch
@@ -680,7 +682,7 @@ def main():
     # ── SWMM 앙상블 ───────────────────────────────────────────────────────────
     if not args.skip_swmm:
         from src.data.swmm_ensemble import latin_hypercube_sample
-        param_sets = latin_hypercube_sample(BELLINGE_PARAM_RANGES,
+        param_sets = latin_hypercube_sample(bellinge_param_ranges(),
                                              args.n_sets, args.seed)
         for i, ps in enumerate(param_sets):
             ps["set_id"] = i
@@ -718,7 +720,7 @@ def main():
 
     # ── Feature alignment: max_depth=0 (Seocho-gu 훈련 분포 일치) ──────────────
     # Seocho-gu 학습 데이터: 모든 junction max_depth=0 → GNN이 항상 0으로 학습.
-    # Bellinge max_depth=2.56m(중앙값)는 완전히 OOD → feature index 1을 0으로 강제.
+    # Bellinge의 정적 max_depth 특성은 source 입력에 맞춰 feature index 1을 0으로 masking.
     logger.info("Feature alignment: Bellinge max_depth (feat[1]) → 0 (Seocho-gu 분포 일치)")
     # ── Feature alignment: infiltration params (inf_max/inf_min/inf_decay,
     # feat[-3:]) → Seocho 50-set 학습 평균으로 고정 ──────────────────────────
@@ -728,9 +730,10 @@ def main():
     # 구버전(2.5-5.0mm/hr) inf_max 값이 그대로 GNN 조건 입력에 들어가면 학습
     # 분포(30-250mm)와 스케일이 완전히 달라 out-of-distribution 신호가 된다.
     # 물리적으로 무의미한 네 값(dstore_perv, inf_max, inf_min, inf_decay)을
-    # 서초구 학습 평균(5.0033, 140.14, 0.5148, 0.2750)으로 고정한다.
+    # Use the authorized source-training feature means.
     logger.info("Feature alignment: Bellinge dstore_perv/infiltration params (feat[-4:]) → Seocho-gu 50-set 학습 평균")
-    _INF_MEAN = [5.0033, 140.14, 0.5148, 0.2750]  # dstore_perv, inf_max, inf_min, inf_decay
+    from src.data.private_constants import private_constants
+    _INF_MEAN = private_constants("bellinge_feature_means")
     for sample in dataset:
         sample.x[:, 1] = 0.0
         for _j, _v in enumerate(_INF_MEAN):
@@ -808,7 +811,7 @@ def main():
 
     # ── 결과 출력 ──────────────────────────────────────────────────────────────
     print("\n" + "=" * 60)
-    print("  Bellinge 독립 검증 결과 (Loop 24, GIS-strict, current primary)")
+    print("  Bellinge 독립 검증 결과 (Loop 24, GIS-strict, archived earlier protocol)")
     print("=" * 60)
     print(f"  [Raw zero-shot]  NSE : {metrics.get('NSE_bellinge_raw', 'N/A'):.4f}")
     print(f"  [Calibrated]     NSE : {metrics['NSE_bellinge']:.4f}  (목표 > 0.75)")

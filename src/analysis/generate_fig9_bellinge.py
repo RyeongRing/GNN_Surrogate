@@ -1,6 +1,6 @@
 """
 Generate Fig 9 (3-panel Bellinge cross-catchment transfer figure), Loop 24
-(current primary model, GIS-strict), using the corrected (bug-fixed) Bellinge
+(archived earlier-protocol model, GIS-strict), using the corrected (bug-fixed) Bellinge
 evaluation pipeline.
 
 Background: this figure previously showed stale results from a decommissioned
@@ -58,32 +58,12 @@ FT_LR = 5e-4          # matches default --ft_lr
 N_TEST_EVENTS = 5     # matches default --n_test_events (EB016-EB020 held out)
 OUT_PATH = Path("paper") / "figures" / "fig9_bellinge_transfer.png"
 
-# ── Corrected metrics (from the two designated result files) ───────────────
-# results/bellinge_loop24_zeroshot_n20.json:
-#   NSE_bellinge_raw = 0.1019, RMSE_cm_bellinge_raw = 34.56 cm
-#   (the file's top-level "RMSE_cm_bellinge" = 52.18 cm is NOT used here: that
-#   field is the *post-hoc affine-calibrated* zero-shot RMSE, i.e. after
-#   fitting a 10-sample affine correction (cal_scale_a=3.6) that overcorrects
-#   and generalizes poorly (paired NSE_bellinge=-0.14) -- pairing it with the
-#   raw NSE=0.102 would mismatch two different computations. The raw pair
-#   (NSE=0.102, RMSE=34.56 cm) is corroborated by two independent reruns
-#   today: bellinge_loop24_zeroshot_strict_posthoc.json (NSE=0.1024,
-#   RMSE=34.10 cm) and the 20-event strict rerun (NSE=0.1061, RMSE=34.74 cm).
-STAGE1_NSE = 0.1019
-STAGE1_RMSE = 34.56
+# Study-derived display values are supplied separately from public source.
+def load_display_constants(profile="bellinge_loop24_metrics"):
+    from src.data.private_constants import private_constants
+    names = ('STAGE1_NSE', 'STAGE1_RMSE', 'STAGE2_NSE', 'STAGE2_RMSE', 'STAGE3_NSE', 'CAL_SCALE_A', 'CAL_OFFSET_B', 'SEOCHO_NSE', 'SEOCHO_RMSE')
+    globals().update(private_constants(profile, names))
 
-# results/bellinge_exact_matched_v2.json (pretrained_per_seed."42"), the
-# genuinely exact-matched rerun with decoder init matched to the
-# random-backbone arm and the uniform 100-test-sample protocol -- supersedes
-# the earlier bellinge_loop24_validation_n20_fixed.json (75-sample protocol):
-STAGE2_NSE = 0.7456    # NSE_bellinge_raw (fine-tuned, uncontaminated)
-STAGE2_RMSE = 18.53    # RMSE_cm_bellinge_raw
-STAGE3_NSE = 0.7453    # NSE_bellinge (Stage 3, post-hoc affine, upper bound)
-CAL_SCALE_A = 0.9604
-CAL_OFFSET_B = 0.0011
-
-SEOCHO_NSE = 0.626      # in-domain primary-model NSE (results/eval_loop24_val.json)
-SEOCHO_RMSE = 12.15     # in-domain primary-model RMSE_cm
 MORIASI_NSE = 0.65      # surrogate-to-SWMM "Good" reference threshold
 
 # ── Okabe-Ito colorblind-safe palette ───────────────────────────────────────
@@ -267,6 +247,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--device", default="auto")
     args = parser.parse_args()
+    load_display_constants()
 
     device = get_device(args.device)
     logger.info(f"Device: {device}")

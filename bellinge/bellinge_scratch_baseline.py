@@ -1,7 +1,7 @@
 """Random-backbone control for the Bellinge decoder-fine-tuning transfer result.
 
 Isolates whether the PRETRAINED Seocho-gu backbone specifically drives the
-Stage-2 transfer result (NSE=0.765), or whether any fixed backbone -- even a
+Stage-2 transfer result, or whether any fixed backbone -- even a
 randomly initialised, never-trained one -- would do about as well once only
 the decoder is fit on the 15 Bellinge fine-tuning events. Trainable
 parameter count is identical in both arms (decoder.node_head only, backbone
@@ -50,7 +50,8 @@ def build_dataset(events, config):
         n_sets=20,
         site_id="bellinge",
     )
-    _INF_MEAN = [5.0033, 140.14, 0.5148, 0.2750]  # dstore_perv, inf_max, inf_min, inf_decay
+    from src.data.private_constants import private_constants
+    _INF_MEAN = private_constants("bellinge_feature_means")
     for sample in dataset:
         sample.x[:, 1] = 0.0
         for _j, _v in enumerate(_INF_MEAN):
@@ -139,8 +140,6 @@ def main():
         "nse_raw_values": nse_raws,
         "rmse_raw_mean": float(np.mean(rmse_raws)),
         "rmse_raw_std": float(np.std(rmse_raws, ddof=1)) if len(seeds) > 1 else 0.0,
-        "pretrained_backbone_reference_nse_raw": 0.7648,
-        "pretrained_backbone_reference_rmse_raw": 17.86,
     }
     out = {"per_seed": results, "summary": summary}
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)

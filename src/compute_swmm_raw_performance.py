@@ -9,7 +9,7 @@ Frozen observation protocol (same as evaluate_calibration_50sets.py):
 
 Reports NSE, RMSE, RSR, PBIAS for:
   - Primary reference set: set_id = 7
-    (rank 15/50 by current GIS-strict calibration Pearson r)
+    (historical GIS-strict calibration protocol)
   - Comparison sets: set_id in {31, 46}  (for Supplementary)
   - All behavioral sets (25 sets) pooled
 On:

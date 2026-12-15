@@ -1,3 +1,120 @@
+# Current result-to-code map
+
+All result files, figures and study inputs mentioned here are private prerequisites
+and are excluded from the source snapshot. This map distinguishes metric producers
+from exact rendering provenance. The entries were traced from saved execution
+chains, checkpoint metadata, figure sidecars and the typeset source. A listed
+producer is not evidence of numerical reproduction in a new environment.
+
+## Main-text figures
+
+| Figure | Content | Producer and provenance |
+| --- | --- | --- |
+| 1 | National and city study-area locator maps | **Missing** complete source chain. The traced graticule correction depends on a pre-existing map and embeds geographic coordinates, so it is excluded. |
+| 2 | Drainage network, subcatchments and monitoring stations | **Missing** exact renderer. Candidate map modules do not establish production of the displayed asset; none are added on that basis. |
+| 3 | Study workflow | **Missing** exact renderer. The traced time-aligned workflow editor writes an alternative image, whereas the typeset source references the earlier artwork. |
+| 4 | Observed versus SWMM performance across parameter sets and evaluation periods | `src/compute_swmm_raw_performance_gauge401fix.py` computes the metrics; `src/analysis/generate_fig_swmm_validation_gauge401fix.py` renders the corresponding set/period panels. The displayed asset matches the archived renderer output by SHA-256. Current labels omit ranks absent from the input metrics. |
+| 5 | Continuity component ablation: pooled depth NSE and secondary continuity diagnostic | `src/analysis/generate_fig5_ablation_8seed_20261214.py`; inputs from `scripts/aggregate_nocont_8seed_20261214.py` and the chain `scripts/continuity_secondary_diag_20261214.py` - `scripts/aggregate_continuity_secondary_8seed_20261214.py` - `results/continuity_secondary_20261214/summary_8seed.json`. The figure sidecar identifies both aggregate sources. |
+| 6 | Shallow/deep-node depth trajectories and empirical prediction intervals | `src/analysis/generate_fig6_typical_sample_20261214.py`, using `src/retrain_io_20261211.py`; final log and figure sidecar identify the within-node median-trajectory selection. `generate_fig6_retrain_20261211.py` is the earlier shared-sample rendering. |
+| 7 | Node-level interval coverage stratified by mean depth | `scripts/pernode_coverage_retrain_20261211.py` - `src/analysis/generate_fig7_retrain_20261211.py`; connected in the saved final execution chain, with an identical hash for the displayed asset. |
+| 8 | Bellinge zero-shot/adapted transfer and a representative hydrograph | `scripts/bellinge_retrain_20261211.py` - `src/analysis/generate_fig9_retrain_20261211.py`; saved prediction cache, figure sidecar and supplementary source establish the chain. |
+
+## Main-text tables
+
+Numbers follow their order in the main text. Multiple labels on Table 5 refer to
+one table. Tables are assembled in the typeset source; the scripts below produce
+the underlying metrics and summaries rather than editing the document.
+
+| Table / label | Content | Metric / summary producers |
+| --- | --- | --- |
+| 1 / `performance` | Pooled depth accuracy and intervals | `scripts/eval_aligned_ensemble_20261211.py` - `scripts/aggregate_final_20261211.py` |
+| 2 / `traj` | Node-trajectory fidelity, dynamics, peaks and false wetting | Same evaluator and aggregator; saved trajectory checks in `scripts/traj_diagnostics_from_npz_20261212.py` |
+| 3 / `traj_events` | Per-event trajectory fidelity and event output intervals | Same evaluator (per-event fields), aggregator, and private memmap event metadata |
+| 4 / `traj_quartiles` | Trajectory metrics and coverage by node-depth quartile | Same evaluator (quartile fields) - aggregator; target-only counts/ranges also use saved trajectory diagnostics |
+| 5 / `ablation`, `baseline`, `decomp` | Paired component differences, 2022 | Evaluator - `scripts/aggregate_final_20261211.py`; no-continuity extension from `scripts/aggregate_nocont_8seed_20261214.py` |
+| 6 / `ablation_2024` | Paired component differences, 2024 | Same producers on `test_temporal` with `--final` |
+| 7 / `param_groups` | Newly sampled versus seen parameter sets | `scripts/run_newparams_20261211.py` - `scripts/build_memmap_newparams_20261211.py` - `scripts/eval_newparams_20261211.py` - aggregator |
+| 8 / `param_distance` | Performance by distance from training parameter sets | `scripts/eval_newparams_20261211.py` - aggregator |
+| 9 / `param_effect` | Reproduction of between-parameter mean and peak effects | `scripts/eval_newparams_20261211.py` - aggregator. `scripts/param_effect_compare_20261211.py` supplied the earlier pilot comparison. |
+| 10 / `obs_compare` | Matched-mask observed/SWMM/GNN water-level changes | `scripts/obs_comparison_20261211.py`; station/event tables and summaries are private outputs |
+
+## Additional evaluations and supplementary results
+
+Use the main ensemble directory in the examples below; repeat for the recorded
+seeds when a summary requires all ensembles. Supply both complete main and
+no-continuity directory lists to the secondary diagnostic to write each ensemble's
+`continuity_secondary.json`. Then run the secondary aggregator for the paired
+eight-seed summary consumed by Figure 5. Its `--out` option overrides the default
+`results/continuity_secondary_20261214/summary_8seed.json`; `--source-dir` selects
+the directory of saved per-ensemble inputs.
+
+```sh
+python scripts/pernode_coverage_retrain_20261211.py --ensemble-dir results/checkpoints_aligned_20261211/main_gated_pnorm_s42 --final
+python scripts/bellinge_retrain_20261211.py results/checkpoints_aligned_20261211/main_gated_pnorm_s42
+python scripts/interval_transfer_retrain_20261211.py results/checkpoints_aligned_20261211/main_gated_pnorm_s42
+python scripts/aggregate_bellinge_m8_20261213.py
+python scripts/continuity_secondary_diag_20261214.py results/checkpoints_aligned_20261211/main_gated_pnorm_s42 results/checkpoints_aligned_20261211/nocont_gated_pnorm_s42
+python scripts/aggregate_continuity_secondary_8seed_20261214.py
+python scripts/audit_coverage_saved_20261213.py
+python scripts/obs_comparison_20261211.py --ensemble-dir results/checkpoints_aligned_20261211/main_gated_pnorm_s42 --final
+python scripts/runtime_benchmark_20261213.py --device cpu --output results/runtime_benchmark_cpu.json
+```
+
+Bellinge uses the separately obtained target inputs under `BELLINGE_DATA_ROOT`,
+the locked event catalog, feature masking, output-grid rainfall, node-head-only
+adaptation, and matched pretrained/random controls. Runtime SWMM measurement is
+opt-in with `--time-swmm`; its default only measures the surrogate and reads saved
+simulation timing metadata. All benchmark study assets remain external.
+
+New parameter-set workflow:
+
+```sh
+python scripts/run_newparams_20261211.py run --workers 8
+python scripts/build_memmap_newparams_20261211.py
+python scripts/eval_newparams_20261211.py results/checkpoints_aligned_20261211/main_gated_pnorm_s42 --groups train6,val2022 --final
+```
+
+Independent 2025 workflow (after providing the private raw archive paths used by
+the preparation script). Simulation uses the same timestamp-corrected runner;
+pass the new catalog, raw rainfall directory and a distinct output directory:
+
+```sh
+python scripts/prep_independent_2025_20261213.py
+python scripts/build_rain_timecorrected_2025_20261213.py
+python scripts/run_full_swmm_ensemble_timecorrected_v2.py --catalog data/event_catalog_independent2025.json --rain-dir data/rainfall_raw_2025 --out-dir results/swmm_independent2025_20261213 --workers 6
+python scripts/build_memmap_independent2025_20261213.py
+python scripts/eval_independent2025_20261213.py --device cpu
+python scripts/conformal_event_sensitivity_m8_20261213.py --device cpu
+```
+
+The independent evaluator reuses the saved 2023 quantiles and the original metric
+AST, verifies a 2024 coverage gate, and writes separate 2025 outputs. Calibration
+sensitivity resamples whole calibration storms for frozen ensembles. The saved
+coverage audit instead resamples evaluation events while keeping quantiles fixed.
+`src/analysis/generate_fig_glue_screening_corrected_v2.py` renders the
+observational screening diagnostic from private calibration CSV/JSON inputs.
+`train_member_pair_20261211.py` is retained only for the documented parameter-effect
+pilot; it is not the full model's training entry point.
+
+Private prerequisites include corrected simulation archives and manifests, event
+catalogs, raw and timestamp-corrected rainfall, network inputs, observation archives,
+station mappings and QC flags, memmaps, completed five-member checkpoint folders,
+and saved evaluation/trajectory outputs. Typeset cross-checks require the private
+typeset manuscript and supplement: supply `--manuscript` and `--supplement` to
+`scripts/aggregate_final_20261211.py`, and `--manuscript` to
+`scripts/aggregate_nocont_8seed_20261214.py`. Neither script supplies manuscript
+path defaults. Input paths are preserved. Output prefixes were renamed to
+`newparams_eval_20261211`, `trajectory_eval_20261211`,
+`obs_comparison_out_20261211`, `memmap_newparams_20261211`, and
+`swmm_newparams_20261211`; authorized output archives must be placed under these
+new names in `results/` for public consumers to find them. Some historical
+scripts also require their earlier private configuration or artwork.
+
+## Archived v1.0.2 workflow and mappings
+
+The remainder documents the separate earlier protocol. Its figure numbers are
+historical and do not identify the current main-text figures above.
+
 # Study workflows and result-to-code map
 
 The final protocol is gauge401fix, with the corrected rainfall timestamps and

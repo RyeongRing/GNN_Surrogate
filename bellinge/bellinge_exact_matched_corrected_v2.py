@@ -1,5 +1,5 @@
 """Bellinge exact-matched pretrained-vs-random backbone control, rerun against
-the timestamp-corrected v2 Seocho-gu backbone (see CODEX_HANDOFF_20260805.md).
+the timestamp-corrected v2 Seocho-gu backbone.
 
 Identical protocol to bellinge_exact_matched_v2.py (same 20-event catalog,
 same 15/5 split, same n_sets=20, same 150-epoch/5e-4 decoder fine-tuning,
@@ -66,7 +66,8 @@ def build_dataset(events, config):
     # (2.5-5.0 vs the Seocho training range 30-250 for inf_max); fix to the
     # Seocho 50-set training mean rather than feeding an out-of-distribution
     # conditioning signal.
-    _INF_MEAN = [5.0033, 140.14, 0.5148, 0.2750]  # dstore_perv, inf_max, inf_min, inf_decay
+    from src.data.private_constants import private_constants
+    _INF_MEAN = private_constants("bellinge_feature_means")
     for sample in dataset:
         sample.x[:, 1] = 0.0
         for _j, _v in enumerate(_INF_MEAN):

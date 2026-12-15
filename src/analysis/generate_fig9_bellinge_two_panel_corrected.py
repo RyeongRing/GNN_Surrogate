@@ -194,6 +194,7 @@ def main() -> None:
     parser.add_argument("--selected-node", type=int)
     parser.add_argument("--selected-sample-index", type=int)
     args = parser.parse_args()
+    base.load_display_constants()
     if (args.selected_node is None) != (args.selected_sample_index is None):
         parser.error("--selected-node and --selected-sample-index must be provided together.")
 

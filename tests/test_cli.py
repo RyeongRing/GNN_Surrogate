@@ -12,6 +12,12 @@ class CLITests(unittest.TestCase):
     def test_documented_help_commands(self):
         targets = [
             ["-m", "src.train"], ["-m", "src.evaluate"],
+            ["scripts/train_member_20261211.py"],
+            ["scripts/eval_aligned_ensemble_20261211.py"],
+            ["scripts/bellinge_retrain_20261211.py"],
+            ["scripts/eval_newparams_20261211.py"],
+            ["scripts/runtime_benchmark_20261213.py"],
+            ["scripts/obs_comparison_20261211.py"],
             ["-m", "src.pernode_coverage_gauge401fix"],
             ["-m", "src.loo_bootstrap_conformal_gauge401fix"],
             ["-m", "bellinge.bellinge_primary_gauge401fix"],

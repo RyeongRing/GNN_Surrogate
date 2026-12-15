@@ -5,6 +5,18 @@ Original manuscript files, archived result JSONs, network inputs and trained
 checkpoints were not edited. Verification used local checks without training or
 new SWMM runs; publication is a separate source-only step.
 
+## v1.1.0 - 2026-12-15
+
+All checks ran locally from the release root with Python 3.11.15 and
+`PYTHONDONTWRITEBYTECODE=1`:
+
+- `py_compile` passed for all 92 allowlisted Python files. Explicit bytecode
+  outputs were redirected to a temporary directory and removed after the check.
+- `python -m unittest discover -s tests`: 22 synthetic tests passed (`OK`).
+- `python scripts/build_source_release.py --check`: 109 allowlisted files passed.
+
+These are software checks; they do not establish reproduction of study metrics.
+
 ## Completed
 
 - `python -B -m unittest discover -s tests -v`: 18 tests passed, including 15
@@ -23,11 +35,8 @@ new SWMM runs; publication is a separate source-only step.
 - Source-only export tests reject disallowed paths, binary content and recognizable
   credential patterns, and confirm that unlisted files and Git history are excluded.
 - A read-only integration check used authorized local study artifacts outside
-  this release: all 4,600 Seocho samples were indexed into 3,700 training, 300
-  model-selection, 350 interval-calibration and 250 temporal-evaluation samples.
-  All five original Loop 300 checkpoint files loaded successfully. One E024
-  evaluation sample yielded finite depth `(8480, 100)` and auxiliary edge-flux
-  `(9966, 100)` arrays, with `dt_seconds = 618.1818...`. No prediction file was saved.
+  this release to check indexing, checkpoint loading and finite model outputs.
+  No prediction file was saved.
 
 The test environment was the existing Python 3.11.15 CPU environment with
 torch 2.14.0+cpu, torch-geometric 2.8.0.post1, NumPy 2.2.6 and pandas 3.0.5.

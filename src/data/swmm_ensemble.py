@@ -30,10 +30,10 @@ logger = logging.getLogger(__name__)
 #   inf Param2(Ks)     : Rawls et al.(1983) 도시 압밀토양 보정 0.03~1.0 mm/hr
 #   inf Param3(IMDmax) : Rawls et al.(1983) 점토질 토양 0.10~0.45
 PARAM_RANGES = {
-    "n_conduit":     (0.007, 0.015),   # Manning's n 관거: baseline(0.010)×0.7~×1.5
-    "n_imperv":      (0.006, 0.024),   # Manning's n 불투수면: baseline(0.012)×0.5~×2.0
-    "dstore_imperv": (1.0,   4.5),     # 불투수면 저류깊이 mm: baseline(2.7) 포함, 매뉴얼 1.27~3.81
-    "dstore_perv":   (2.0,   8.0),     # 투수면 저류깊이 mm: baseline(5.1) 포함, 매뉴얼 2.54~7.62
+    "n_conduit":     (0.007, 0.015),   # Manning's n 관거 탐색 범위
+    "n_imperv":      (0.006, 0.024),   # Manning's n 불투수면 탐색 범위
+    "dstore_imperv": (1.0,   4.5),     # 불투수면 저류깊이 mm: 매뉴얼 1.27~3.81
+    "dstore_perv":   (2.0,   8.0),     # 투수면 저류깊이 mm: 매뉴얼 2.54~7.62
     "inf_max":       (30.0,  250.0),   # Ψf 흡입수두 mm: 서울 점토질 토양 Rawls(1983) 범위
     "inf_min":       (0.03,  1.0),     # Ks 포화투수계수 mm/hr: 도시 압밀 점토질 Rawls(1983)
     "inf_decay":     (0.10,  0.45),    # IMDmax 초기수분결핍 분율: Rawls(1983) 점토질
@@ -415,19 +415,11 @@ class SWMMEnsembleRunner:
 
     def _run_cli_fallback(self, inp_path: Path, param_set: Dict,
                           event_id: str, swmm_exe: Optional[str]) -> Dict:
-        """swmm5 CLI를 subprocess로 실행하는 fallback."""
-        exe = swmm_exe or "swmm5"
-        rpt_path = inp_path.with_suffix(".rpt")
-        out_path = inp_path.with_suffix(".out")
-        result = subprocess.run(
-            [exe, str(inp_path), str(rpt_path), str(out_path)],
-            capture_output=True, text=True, timeout=600
+        """Fail explicitly: CLI output extraction is not implemented."""
+        raise NotImplementedError(
+            "SWMM CLI fallback cannot extract node depths and link flows; "
+            "install the supported pyswmm/swmm-toolkit backend."
         )
-        if result.returncode != 0:
-            raise RuntimeError(f"SWMM CLI failed: {result.stderr}")
-        # TODO: .rpt / .out 파일 파싱 구현
-        return {"set_id": param_set["set_id"], "event_id": event_id,
-                "node_depth": {}, "link_flow": {}, "rpt_path": str(rpt_path)}
 
     def run_ensemble(self,
                      catalog: List[Dict],

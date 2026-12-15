@@ -2,7 +2,7 @@
 interval-transfer result under the FINAL protocol (Loop 300, gauge401fix,
 paramfix2 feature-masking fix) -- no retraining, inference + calibration only.
 
-The manuscript previously cited PICR90=0.997 / width=242cm, which comes from
+The manuscript previously cited an earlier interval result, which comes from
 results/bellinge_loop24_validation_n20_fixed.json (Loop 24, 75-sample,
 pre-gauge401fix backbone) -- not the final protocol. This script:
 
@@ -12,7 +12,7 @@ pre-gauge401fix backbone) -- not the final protocol. This script:
      q_t = quantile_{ceil((1-alpha)(n+1))/n} of pooled |y - yhat| at timestep t.
   3. Applies q_t to the ALREADY-CACHED final Bellinge fine-tuned predictions
      (results/timecorrected_v2/fig8_full_preds_cache_gauge401fix.npz, raw /
-     uncalibrated, same convention as the reported headline NSE 0.7759) to
+     uncalibrated predictions) to
      get PICR90 and mean width for Bellinge under the reused Seocho quantile.
 
 Output: results/timecorrected_v2/bellinge_interval_transfer_final.json
@@ -115,7 +115,7 @@ def main():
     result = {
         "description": "Reusing Seocho-gu empirical residual quantiles (Loop 300, final "
                         "gauge401fix/paramfix2 protocol) on the final Bellinge fine-tuned "
-                        "predictions (same checkpoint/backbone as the headline NSE=0.7759).",
+                        "predictions (same checkpoint/backbone as the headline transfer result).",
         "dataset_class_used": DATASET_CLASS_USED,
         "seocho_calibration_split": "val_conformal (2023, 7 events x 50 sets)",
         "seocho_q_t_mean_half_width_cm": float(q_t.mean() * 100.0),
@@ -125,7 +125,7 @@ def main():
         "bellinge_n_nodes": int(N),
         "bellinge_PICR_90": picr90,
         "bellinge_mean_width_cm": mean_width_cm,
-        "note": "Supersedes the pre-gauge401fix Loop-24 value (PICR90=0.997, width=242cm) "
+        "note": "Supersedes the pre-gauge401fix Loop-24 value (stored separately) "
                 "from results/bellinge_loop24_validation_n20_fixed.json, which used a "
                 "different backbone/protocol and is not the final experiment. Also "
                 "supersedes results/timecorrected_v2/bellinge_interval_transfer_final.json "
