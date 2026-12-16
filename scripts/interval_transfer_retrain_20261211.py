@@ -1,5 +1,5 @@
 """Bellinge interval transfer for a 2026-12-11 retrained ensemble.
-Port of scripts/recompute_bellinge_interval_transfer_final.py.
+Applies source-calibrated timestep intervals to saved adapted predictions.
 
 Empirical transfer diagnostic: the per-timestep Seocho conformal quantile q_t of the
 SOURCE ensemble (split conformal, alpha 0.10, val_conformal 2023, pooled over

@@ -70,7 +70,7 @@ def main():
             "range": [float(loo.mean(axis=1).min()), float(loo.mean(axis=1).max())]},
         "event_bootstrap": {"rng_seed": 20261213, "draws": 10000,
             "unit": "whole 2024 event, same event draw across all seeds; five draws with replacement",
-            "interpretation": "conditional evaluation-event composition sensitivity with fixed models and 2023 quantiles; not uncertainty across outer seeds or calibration events",
+            "interpretation": "conditional evaluation-event composition sensitivity with fixed models and 2023 quantiles; not uncertainty across ensemble seeds or calibration events",
             "percentile95": np.quantile(bootstrap, [.025, .975]).tolist()},
         "degree": {g: {"n_nodes": int(mask.sum()),
             "mean": float(np.mean([v[g] for v in degree_by_seed])),

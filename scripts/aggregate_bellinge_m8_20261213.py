@@ -1,4 +1,4 @@
-"""Aggregate Bellinge transfer (node-head fine-tuning) + interval-transfer diagnostics over main M8 seeds."""
+"""Aggregate Bellinge transfer (decoder-head fine-tuning) + interval-transfer diagnostics over main M8 seeds."""
 import json, statistics as st, pathlib
 R = pathlib.Path("results/checkpoints_aligned_20261211")
 SEEDS = [42, 100, 200, 300, 400, 500, 600, 700]

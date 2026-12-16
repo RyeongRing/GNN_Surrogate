@@ -1,6 +1,6 @@
 """Figure 5 from the verified saved-JSON aggregation; never runs inference.
 
-Retains the established Times fonts, colours, edges, panel labels,
+Retains the approved draft's Times fonts, colours, edges, panel labels,
 legend frames, dimensions, and spacing. All plotted values and annotations
 come from nocont_8seed_summary.json.
 """
@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -17,12 +18,16 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from generate_fig5_violation_layout_20261214 import (
+PROJECT = Path(__file__).resolve().parents[2]
+if str(PROJECT) not in sys.path:
+    sys.path.insert(0, str(PROJECT))
+
+from src.analysis.generate_fig5_violation_layout_20261214 import (
     configure_style, legend, panel_label, style_axis, EDGE_COLOR,
     WITH_COLOR, WITHOUT_COLOR,
 )
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = PROJECT
 
 
 def main():
@@ -72,11 +77,18 @@ def main():
             if tag == "(b)":
                 for xi, yi in zip(x + offset, y):
                     rate_label = f"{yi:.0f}%" if yi == 0 else f"{yi:.1f}%"
-                    ax.annotate(rate_label, (xi, yi),
-                                xytext=(0, 5), textcoords="offset points",
-                                ha="center", va="bottom", fontsize=14.5, zorder=5)
+                    # 2026-12-15: with-continuity labels end at the bar's right edge so they
+                    # do not run into the neighbouring no-continuity bar (user request).
+                    if arm == "main":
+                        ax.annotate(rate_label, (xi + bar_width / 2, yi),
+                                    xytext=(0, 5), textcoords="offset points",
+                                    ha="right", va="bottom", fontsize=14.5, zorder=5)
+                    else:
+                        ax.annotate(rate_label, (xi, yi),
+                                    xytext=(0, 5), textcoords="offset points",
+                                    ha="center", va="bottom", fontsize=14.5, zorder=5)
         ax.set_xticks(x, [str(s) for s in seeds])
-        ax.set_xlabel("Random seed")
+        ax.set_xlabel("Ensemble seed")
         ax.set_xlim(x[0] - 1.0, x[-1] + 1.0)
         ax.set_ylabel(ylabel)
         panel_label(ax, tag)
@@ -90,11 +102,11 @@ def main():
             # 0.01 ticks, headroom only for the annotation.
             ax.set_ylim(np.floor(lo * 100 - 1.0) / 100, np.ceil(hi * 100 + 0.3) / 100)
             ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(0.01))
-            # The annotation uses with-minus-without; record that sign explicitly.
+            # Draft annotation uses with-minus-without; record that sign explicitly.
             delta = -block["paired_nocont_minus_main"]["8_seed"][metric]["mean"]
             label = ("$-$" if delta < 0 else "+") + f"{abs(delta):.3f}"
-            ax.text(0.03, 0.975, f"With minus no continuity: {label} on average (n = {len(seeds)} seeds)",
-                    transform=ax.transAxes, ha="left", va="top", fontsize=17)
+            # 2026-12-15: in-panel difference annotation removed (the value is in the
+            # Results text; user asked why it was there).
             plotted["mean_paired_nse_with_minus_without"] = delta
         else:
             ax.set_ylim(0, 112)
@@ -102,7 +114,8 @@ def main():
             values["y_scale"] = "linear"
         plotted["panels"][tag] = {"metric": metric, **values}
     stem = args.out.with_suffix("")
-    metadata = {"Title": "Continuity component ablation", "Author": "Hyeryeong Yun",
+    stem.parent.mkdir(parents=True, exist_ok=True)
+    metadata = {"Title": "Continuity component ablation", "Author": "",
                 "Subject": "Internal depth--auxiliary-flux consistency"}
     for suffix in (".png", ".pdf"):
         kwargs = {"bbox_inches": "tight", "facecolor": "white", "metadata": metadata}

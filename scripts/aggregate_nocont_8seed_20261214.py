@@ -1,6 +1,6 @@
 """Aggregate saved JSON only; no model imports, training, or inference.
 
-Differences are no-continuity minus full model within the same outer seed.
+Differences are no-continuity minus full model within the same ensemble seed.
 All reductions precede display rounding; SD is the sample SD (ddof=1).
 The original three-seed contrast must reproduce both archived unrounded
 aggregates and the ten original manuscript cells before output is written.
@@ -83,7 +83,7 @@ def main():
     result = {
         "schema_version": 1, "seeds": SEEDS, "original_seeds": ORIGINAL,
         "definitions": {
-            "paired_difference": "nocont minus main on the same outer seed",
+            "paired_difference": "nocont minus main on the same ensemble seed",
             "summary": "arithmetic mean and sample SD (ddof=1), unrounded inputs",
             "false_wet": "eval false_wet_gt5cm_on_dry multiplied by 100; contrasts in pp",
             "peak_timing": "within-seed median absolute peak-timing error in minutes",

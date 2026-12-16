@@ -10,7 +10,7 @@ same matched-decoder-init fix), except:
 2. All 8 matched seeds are used (42,100,200,300,400,500,600,700), matching
    the corrected-v2 primary replication and confirmatory ablations, instead
    of the legacy 5-seed subset.
-3. Default config is config_timecorrected_v2.yaml (architecture params are
+3. Default config is configs/config_gauge401_fix_v1.yaml (architecture params are
    identical to config_seed_exp.yaml -- hidden_dim=128, n_heads=4, n_layers=4,
    lambda_cont=0.1, ensemble_size=5 -- so checkpoints load without changes).
 
@@ -92,7 +92,7 @@ def main():
     import torch
 
     p = argparse.ArgumentParser()
-    p.add_argument("--config", default="config_timecorrected_v2.yaml")
+    p.add_argument("--config", default="configs/config_gauge401_fix_v1.yaml")
     p.add_argument("--seeds", default="42,100,200,300,400,500,600,700")
     p.add_argument("--ft_epochs", type=int, default=150)
     p.add_argument("--ft_lr", type=float, default=5e-4)

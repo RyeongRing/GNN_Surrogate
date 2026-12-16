@@ -26,7 +26,7 @@ def validate_public_path(name):
     if (not name or "\\" in name or ":" in name or path.is_absolute()
             or path.as_posix() != name or any(p in {".", "..", ".git"} for p in path.parts)):
         raise ValueError(f"Unsafe public path: {name!r}")
-    allowed = name in ROOT_FILES or name == "environment/original_freeze.txt"
+    allowed = name in ROOT_FILES
     if len(path.parts) > 1:
         allowed |= path.parts[0] in SOURCE_DIRS and path.suffix == ".py"
         allowed |= path.parts[0] == "configs" and path.suffix == ".yaml"

@@ -18,18 +18,19 @@ class CLITests(unittest.TestCase):
             ["scripts/eval_newparams_20261211.py"],
             ["scripts/runtime_benchmark_20261213.py"],
             ["scripts/obs_comparison_20261211.py"],
-            ["-m", "src.pernode_coverage_gauge401fix"],
-            ["-m", "src.loo_bootstrap_conformal_gauge401fix"],
-            ["-m", "bellinge.bellinge_primary_gauge401fix"],
-            ["-m", "bellinge.bellinge_exact_matched_gauge401fix"],
-            ["-m", "src.analysis.generate_fig6_prediction_intervals_gauge401fix"],
-            ["-m", "src.analysis.generate_fig9_bellinge_two_panel_gauge401fix"],
-            ["scripts/run_final_protocol.py"], ["scripts/check_release_inputs.py"],
+            ["scripts/check_release_inputs.py"],
+            ["scripts/pernode_coverage_retrain_20261211.py"],
+            ["scripts/interval_transfer_retrain_20261211.py"],
+            ["scripts/eval_independent2025_20261213.py"],
+            ["scripts/conformal_event_sensitivity_m8_20261213.py"],
+            ["-m", "src.analysis.generate_fig5_ablation_8seed_20261214"],
+            ["-m", "src.analysis.generate_fig6_typical_sample_20261214"],
+            ["-m", "src.analysis.generate_fig7_retrain_20261211"],
+            ["-m", "src.analysis.generate_fig9_retrain_20261211"],
+            ["scripts/run_timecorrected_entrypoint.py", "scripts/train_member_20261211.py"],
             ["scripts/prepare_timecorrected_rainfall_v2.py"],
             ["scripts/run_full_swmm_ensemble_timecorrected_v2.py"],
             ["scripts/evaluate_calibration_timecorrected_v2.py"],
-            ["scripts/recompute_bellinge_interval_transfer_final.py"],
-            ["scripts/run_timecorrected_entrypoint.py", "src/pernode_coverage_gauge401fix.py"],
         ]
         for target in targets:
             with self.subTest(target=target):
@@ -38,11 +39,6 @@ class CLITests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
                 self.assertIn(b"usage:", result.stdout.lower())
 
-    def test_default_runner_only_plans(self):
-        result = subprocess.run([sys.executable, "-B", "scripts/run_final_protocol.py"],
-                                cwd=ROOT, capture_output=True, timeout=30)
-        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
-        self.assertEqual(len(result.stdout.splitlines()), 48)
 
 
 if __name__ == "__main__":

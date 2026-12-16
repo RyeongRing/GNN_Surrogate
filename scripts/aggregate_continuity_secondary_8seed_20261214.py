@@ -1,7 +1,7 @@
 """Aggregate saved per-ensemble secondary continuity JSONs for Figure 5.
 
 No model imports or inference. Event means are summarised across the locked
-outer seeds; SD uses ddof=1. Paired differences are nocont minus main.
+ensemble seeds; SD uses ddof=1. Paired differences are nocont minus main.
 The source_dir field retains the archive's relative Windows path spelling,
 including when --source-dir points to an external read-only input directory.
 """

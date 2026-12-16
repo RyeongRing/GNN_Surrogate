@@ -1,5 +1,5 @@
 """Per-node conformal coverage for a 2026-12-11 retrained ensemble.
-Port of src/pernode_coverage_gauge401fix.py.
+Uses the shared current ensemble loader and conformal definition.
 
 Conformal definition unchanged (src/models/conformal_uq.py, as evaluate.py and
 scripts/eval_aligned_ensemble_20261211.py): split conformal, alpha = 0.10,

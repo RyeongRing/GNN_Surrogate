@@ -1,8 +1,6 @@
-"""Fig 9 (Bellinge transfer, two panels) for a 2026-12-11 retrained ensemble.
+"""Figure 8 (Bellinge transfer, two panels) for a 2026-12-11 retrained ensemble (Codex C4).
 
-Port of generate_fig9_bellinge_two_panel_gauge401fix.py (style of
-generate_fig9_bellinge_two_panel_corrected.py), but with no fine-tuning and no
-hard-coded metrics: everything comes from bellinge_retrain.npz written by
+Saved-cache renderer; no fine-tuning or fixed display metrics: everything comes from bellinge_retrain.npz written by
 scripts/bellinge_retrain_20261211.py.
   (a) pooled NSE over the 5 held-out events: zero-shot vs adapted (node_head fine-tuned)
   (b) one held-out hydrograph: the node with peak reference depth >= 20 cm whose
@@ -10,7 +8,7 @@ scripts/bellinge_retrain_20261211.py.
       with the largest reference peak (gauge401fix rule; --node/--sample override)
 Time axis: minutes since event start (+ first_output_offset_s, 0 for all samples).
 The Seocho in-domain NSE (eval.json val_modelsel, or test_temporal with --final) is
-recorded in the metrics json only, as in the reference figure.
+recorded in the metrics json only, as in the submitted figure.
 
   python src/analysis/generate_fig9_retrain_20261211.py <ensemble dir>
 """
@@ -89,6 +87,8 @@ def main():
     ap.add_argument("--sample", type=int)
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--dpi", type=int, default=450)
+    ap.add_argument("--m8-summary", type=Path, default=None,
+                    help="panel (a) shows the eight-seed mean +/- SD from this bellinge_m8_summary.json")
     ap.add_argument("--series-pct", type=float, default=None,
                     help="series-level rule: series NSE closest to this percentile (peak >= 20 cm)")
     args = ap.parse_args()
@@ -126,12 +126,19 @@ def main():
     fig, axes = plt.subplots(1, 2, figsize=(19.8, 8.6), gridspec_kw={"width_ratios": [1.0, 1.95], "wspace": 0.27})
     ax = axes[0]
     vals, labels, cols = [m0["NSE"], m1["NSE"]], ["Zero-shot", "Fine-tuned"], [COLORS["stage1"], COLORS["stage2"]]
-    for xi, v, lab, c in zip(range(2), vals, labels, cols):
-        bar = ax.bar(xi, v, width=0.48, color=c, edgecolor="#4C4C4C", linewidth=0.9, zorder=2, label=lab)[0]
-        ax.text(bar.get_x() + bar.get_width() / 2, v + 0.03, f"{v:.3f}", ha="center",
+    sds = [0.0, 0.0]
+    m8 = None
+    if args.m8_summary is not None:
+        m8 = json.loads(args.m8_summary.read_text(encoding="utf-8"))["summary"]
+        vals = [m8["zero_shot_NSE"]["mean"], m8["adapted_NSE"]["mean"]]
+        sds = [m8["zero_shot_NSE"]["sd"], m8["adapted_NSE"]["sd"]]
+    for xi, v, sd, lab, c in zip(range(2), vals, sds, labels, cols):
+        kw = dict(yerr=sd, capsize=9, error_kw={"elinewidth": 1.4, "capthick": 1.4, "ecolor": "#2C2C2C"}) if m8 else {}
+        bar = ax.bar(xi, v, width=0.48, color=c, edgecolor="#4C4C4C", linewidth=0.9, zorder=2, label=lab, **kw)[0]
+        ax.text(bar.get_x() + bar.get_width() / 2, v + sd + 0.03, f"{v:.3f}", ha="center",
                 va="bottom", fontsize=17, fontweight="bold")
     ax.set_xticks(range(2), labels)
-    # Preserve the reference range; expand only to display negative NSEs.
+    # Preserve the submitted range; expand only to display negative NSEs.
     ax.set_ylim(min(vals) - 0.1 if min(vals) < 0 else 0.0, 1.04)
     ax.set_ylabel("NSE")
     ax.legend(loc="upper right", frameon=True, borderaxespad=0.8)
@@ -161,6 +168,9 @@ def main():
             seocho = {"split": split, "NSE": e[split]["NSE"], "RMSE_cm": e[split]["RMSE_cm"]}
     meta = {"figure": str(out), "bellinge_npz": str(npz), "held_out_events": sorted(set(events)),
             "n_test_samples": int(true.shape[0]), "zero_shot": m0, "fine_tuned": m1,
+            "panel_a": ({"source": str(args.m8_summary), "statistic": "eight-seed mean +/- sample SD",
+                         "zero_shot_NSE": m8["zero_shot_NSE"], "adapted_NSE": m8["adapted_NSE"]}
+                        if m8 else "displayed ensemble only"),
             "seocho_in_domain": seocho, "node_selection_rule": rule, "selected_node": int(node),
             "selected_sample_index": int(sample), "selected_event": events[sample],
             "time_axis_dt_seconds": dt, "first_output_offset_min": offset_min,

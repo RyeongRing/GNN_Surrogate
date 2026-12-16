@@ -21,7 +21,7 @@ from src.data.swmm_dataset import _rain_window, _resample_ts, _resampled_dt_seco
 from src.data.swmm_dataset_timecorrected import TimeCorrectedSWMMGraphDataset
 from src.models.conformal_uq import ConformalPredictor
 from src.models.gnn_surrogate import EnsembleGNN
-from scripts.run_final_protocol import build_plan, ARMS, SEEDS
+from test_public_export import synthetic_directory
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,13 +35,12 @@ class ReleaseTests(unittest.TestCase):
         for path in (ROOT / "configs").glob("*.yaml"):
             self.assertIsInstance(yaml.safe_load(path.read_text(encoding="utf-8")), dict)
 
-    def test_final_configs(self):
-        for name in ARMS:
-            config = yaml.safe_load((ROOT / "configs" / ARMS[name][0]).read_text(encoding="utf-8"))
-            self.assertEqual(config["experiment"]["ensemble_size"], 5)
-            self.assertEqual(config["data"]["expected_split_counts"]["val_conformal"], 7)
-            self.assertIn("gauge401_fix", config["data"]["ensemble_dir"])
-            self.assertEqual(config["experiment"].get("conv_type", "gat"), "gcn" if name == "gcn" else "gat")
+    def test_current_base_config(self):
+        config = yaml.safe_load((ROOT / "configs/config_gauge401_fix_v1.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(config["experiment"]["ensemble_size"], 5)
+        self.assertEqual(config["data"]["expected_split_counts"]["val_conformal"], 7)
+        self.assertIn("gauge401_fix", config["data"]["ensemble_dir"])
+        self.assertEqual(config["experiment"].get("conv_type", "gat"), "gat")
 
     def test_complete_checkpoints_required(self):
         model = SimpleNamespace(members=[torch.nn.Linear(1, 1), torch.nn.Linear(1, 1)], eval=lambda: None)
@@ -58,12 +57,10 @@ class ReleaseTests(unittest.TestCase):
 
     def test_all_evaluation_loaders_are_strict(self):
         config = {"experiment": {"ensemble_size": 2, "hidden_dim": 8, "n_heads": 2, "n_layers": 1, "T_out": 3}}
-        for module in ("src.pernode_coverage_gauge401fix", "src.loo_bootstrap_conformal_gauge401fix",
-                       "src.analysis.generate_fig6_prediction_intervals_gauge401fix"):
-            loader = importlib.import_module(module).load_model
-            with self.subTest(module=module), patch.object(Path, "is_file", return_value=False):
-                with self.assertRaises(FileNotFoundError):
-                    loader(config, torch.device("cpu"))
+        from src.retrain_io_20261211 import load_ensemble
+        with synthetic_directory() as temp:
+            with self.assertRaisesRegex(ValueError, "require member"):
+                load_ensemble(Path(temp), torch.device("cpu"))
         from bellinge.bellinge_validate_loop24 import load_loop_model
         with patch.object(Path, "is_file", return_value=False), self.assertRaises(FileNotFoundError):
             load_loop_model(Path("missing"), config, torch.device("cpu"))
@@ -134,20 +131,95 @@ class ReleaseTests(unittest.TestCase):
             validate_completed_runs([("synthetic", 0)], [event], 2)
         validate_completed_runs([("synthetic", 0), ("synthetic", 1)], [event], 2)
 
-    def test_final_runner_plan(self):
-        commands = build_plan("evaluate", list(ARMS), list(SEEDS), Path("results/test"))
-        self.assertEqual(len(commands), 48)
-        self.assertTrue(all(command[2] == "src.evaluate" for command in commands))
-        self.assertIn("results/checkpoints/loop_327", commands[-1])
-        self.assertNotIn("run_matched_ablation.py", str(commands))
+    def test_current_ensemble_completion_and_identity(self):
+        from src.retrain_io_20261211 import load_ensemble
+        from scripts.check_release_inputs import validate_current_checkpoint
+        with synthetic_directory() as temp:
+            directory = Path(temp)
+            states = []
+            for i in range(5):
+                (directory / f"member_{i:02d}.pt").touch()
+                (directory / f"DONE_{i:02d}").write_text(json.dumps({"best_val": 0.2, "epochs": 2}))
+                (directory / f"history_{i:02d}.json").write_text(json.dumps([
+                    {"epoch": 1, "val": 0.3}, {"epoch": 2, "val": 0.2}]))
+                member = torch.nn.Linear(1, 1)
+                states.append({"arm": "main", "decoder": "gated", "seed": 42,
+                               "base_cfg": {}, "amp": False, "member": i,
+                               "member_seed": 4200 + i, "val_loss": 0.2,
+                               "epoch": 2, "model_state": member.state_dict()})
+            with patch("torch.load", side_effect=states):
+                validate_current_checkpoint(directory)
+            with patch("torch.load", side_effect=states), \
+                 patch("src.retrain_io_20261211._build_member", side_effect=lambda ck: torch.nn.Linear(1, 1)):
+                model = load_ensemble(directory, torch.device("cpu"))
+                self.assertEqual(model.meta["n_members"], 5)
+            states[4]["member_seed"] = 999
+            with patch("torch.load", side_effect=states), \
+                 self.assertRaisesRegex(ValueError, "identity"):
+                validate_current_checkpoint(directory)
+            states[4]["member_seed"] = 4204
+            (directory / "DONE_04").unlink()
+            with patch("torch.load", side_effect=states), \
+                 patch("src.retrain_io_20261211._build_member", side_effect=lambda ck: torch.nn.Linear(1, 1)), \
+                 self.assertRaisesRegex(ValueError, "not finished"):
+                load_ensemble(directory, torch.device("cpu"))
 
-    def test_figure8_missing_cache_never_trains(self):
-        module = importlib.import_module("src.analysis.generate_fig9_bellinge_two_panel_gauge401fix")
-        with patch("sys.argv", ["figure8"]), patch.object(Path, "is_file", return_value=False), \
-             patch.object(module.base.bv, "fine_tune_bellinge_decoder") as train:
-            with self.assertRaisesRegex(FileNotFoundError, "plot-only mode never trains"):
+    def test_figure8_missing_cache_never_loads_models(self):
+        module = importlib.import_module("src.analysis.generate_fig9_retrain_20261211")
+        with synthetic_directory() as temp, patch("sys.argv", ["figure8", temp]), \
+             patch("src.retrain_io_20261211.load_ensemble") as load:
+            with self.assertRaises(FileNotFoundError):
                 module.main()
-            train.assert_not_called()
+            load.assert_not_called()
+
+    def test_current_memmap_lineage(self):
+        from scripts.check_release_inputs import validate_current_memmap
+        splits = ("train", "val_modelsel", "val_conformal", "test_temporal")
+        catalog = [{"event_id": f"synthetic-{i}", "split": "calib" if i == 0 else split}
+                   for i, split in enumerate(splits)]
+        with synthetic_directory() as temp:
+            directory = Path(temp)
+            config = ROOT / "configs/config_gauge401_fix_v1.yaml"
+            meta = {"S": 4, "N": 2, "T": 3, "F": 14, "config": "configs/config_gauge401_fix_v1.yaml",
+                    "index": [[e["event_id"], 0] for e in catalog],
+                    "splits": {split: [i] for i, split in enumerate(splits)}}
+            (directory / "DONE").touch()
+            shapes = {"y": (4, 2, 3), "x": (4, 2, 14), "rain_aligned": (4, 3, 8),
+                      "rain72": (4, 72), "dt": (4,), "edge_index": (2, 1), "edge_attr": (1, 4)}
+            for name, shape in shapes.items():
+                np.save(directory / f"{name}.npy", np.ones(shape, dtype=int if name == "edge_index" else float))
+            (directory / "meta.json").write_text(json.dumps(meta))
+            self.assertEqual(validate_current_memmap(directory, catalog, 1, config)["samples"], 4)
+            meta["splits"]["test_temporal"] = [0]
+            (directory / "meta.json").write_text(json.dumps(meta))
+            with self.assertRaisesRegex(ValueError, "split differs"):
+                validate_current_memmap(directory, catalog, 1, config)
+
+    def test_figure8_uses_saved_cache_and_eight_seed_summary(self):
+        module = importlib.import_module("src.analysis.generate_fig9_retrain_20261211")
+        with synthetic_directory() as temp:
+            directory = Path(temp)
+            true = np.array([[[0.0, 0.4, 0.1], [0.1, 0.5, 0.2]],
+                             [[0.0, 0.6, 0.1], [0.1, 0.8, 0.2]]])
+            np.savez(directory / "bellinge_retrain.npz", true_fine_tuned=true,
+                     pred_fine_tuned=true * 0.9, pred_zero_shot=true * 0.5,
+                     test_event_ids=np.array(["synthetic-a", "synthetic-b"]),
+                     dt_seconds_per_sample=np.array([60., 60.]), first_output_offset_s=np.zeros(2))
+            summary = {"zero_shot_NSE": {"mean": 0.2, "sd": 0.03},
+                       "adapted_NSE": {"mean": 0.8, "sd": 0.02}}
+            summary_path = directory / "summary.json"
+            summary_path.write_text(json.dumps({"summary": summary}))
+            out = directory / "figure8.png"
+            with patch("sys.argv", ["figure8", str(directory), "--series-pct", "75", "--m8-summary",
+                                    str(summary_path), "--out", str(out)]), \
+                 patch("matplotlib.figure.Figure.savefig"), \
+                 patch("src.retrain_io_20261211.load_ensemble") as load:
+                module.main()
+                load.assert_not_called()
+            result = json.loads(out.with_suffix(".json").read_text())
+            self.assertEqual(result["panel_a"]["adapted_NSE"], summary["adapted_NSE"])
+            self.assertIn("series closest to the 75th percentile", result["node_selection_rule"])
+            self.assertEqual(result["n_test_samples"], 2)
 
     def test_small_graph_forward(self):
         model = EnsembleGNN({"node_feat_dim": 14, "edge_feat_dim": 4, "hidden_dim": 8,

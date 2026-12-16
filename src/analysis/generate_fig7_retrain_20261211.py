@@ -1,6 +1,6 @@
-"""Fig 7 (per-node PICR_90 vs depth) for a 2026-12-11 retrained ensemble.
+"""Fig 7 (per-node PICR_90 vs depth) for a 2026-12-11 retrained ensemble (Codex C4).
 
-Port of generate_fig7_pernode_coverage_gauge401fix.py; same panels and style. Reads the
+Reads the
 per-node table written by scripts/pernode_coverage_retrain_20261211.py:
   --ensemble-dir <dir> --final  -> <dir>/pernode_coverage.csv (test_temporal 2024)
   --csv <path>                  -> any table, e.g. pernode_coverage_val_modelsel.csv
@@ -77,7 +77,7 @@ def main():
         val = float(picr[mask].mean())
         means.append(val)
         labels.append(f"{edges[b]:.0f}–{edges[b + 1]:.0f}")
-        # The depth-group palette identifies depth groups, not threshold status.
+        # The submitted palette identifies depth groups, not threshold status.
         colors.append(BAR_HIGHLIGHT if b >= n_bins - 2 else BAR_COLOR)
         bins_out.append({"lo_cm": float(edges[b]), "hi_cm": float(edges[b + 1]),
                          "n_nodes": int(mask.sum()), "mean_picr_90": val})

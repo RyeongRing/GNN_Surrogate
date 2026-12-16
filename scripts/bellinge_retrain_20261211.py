@@ -1,6 +1,6 @@
 """Bellinge transfer for a 2026-12-11 retrained ensemble.
 
-Per ensemble directory (one outer seed):
+Per ensemble directory (one ensemble seed):
   zero_shot           : source ensemble, no adaptation
   adapted             : source ensemble, decoder.node_head fine-tuned (all else frozen)
   matched_pretrained  : source backbone + node_head reset to the member's own initial
@@ -19,9 +19,9 @@ adaptation. rain_aligned is built on the Bellinge output grid (first output = ev
 start, REPORT_STEP 60 s; see src/retrain_io_20261211.bellinge_data). Raw metrics
 only: no per-sample affine calibration (evaluate_bellinge_gnn :578-600 not used).
 
-Fine-tuning (bellinge_validate_loop24.fine_tune_bellinge_decoder with node-head-only
+Fine-tuning (bellinge_validate_loop24.fine_tune_bellinge_decoder with decoder-head-only
 adaptation): only member.decoder.node_head trainable, Adam lr 5e-4, 150 epochs, batch 1,
-shuffle by a DataLoader generator seeded with the outer seed (identical order in every
+shuffle by a DataLoader generator seeded with the ensemble seed (identical order in every
 arm), MSE on the ensemble-mean depth, grad-clip 1.0, frozen path in eval mode.
 
 Cached path (default): the frozen path is deterministic (eval mode, frozen), so for

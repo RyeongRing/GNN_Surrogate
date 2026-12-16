@@ -35,7 +35,7 @@ DESIGN = {
     "gated_raw": ("main_gated", (42,)),
 }
 # Two-sided 95% Student-t critical values, df 1..7. The fixed design has at
-# most eight outer seeds. No normal approximation or scipy/model import.
+# most eight ensemble seeds. No normal approximation or scipy/model import.
 T975 = (None, 12.706204736432095, 4.302652729696142,
         3.182446305284263, 2.776445105197799, 2.570581835636314,
         2.446911851144969, 2.364624251592784)
@@ -252,7 +252,7 @@ def paired(left, right):
                       excluded_seeds=sorted(set(common) - set(seeds)))
         metrics[key] = result
     return {"common_seeds": common, "n_common_seeds": len(common), "metrics": metrics,
-            "inference_note": "Descriptive t intervals across paired outer seeds; no significance claim for n=3 ablations."}
+            "inference_note": "Descriptive t intervals across paired ensemble seeds; no significance claim for n=3 ablations."}
 
 
 def event_comparison(main, legacy, bootstrap_seed, bootstrap_reps):
@@ -282,7 +282,7 @@ def event_comparison(main, legacy, bootstrap_seed, bootstrap_reps):
             "n_events": len(events), "mean_difference": statistics.mean(diffs) if diffs else None,
             "bootstrap_ci95": ci, "bootstrap_seed": bootstrap_seed, "bootstrap_reps": bootstrap_reps,
             "n_events_main_better": sum(d > 0 for d in diffs),
-            "method": "Paired mean over the same outer seeds within each event, then equal-weight percentile bootstrap over events only; conditional on observed seeds. Incomplete/nonfinite events excluded. No node/time resampling."}
+            "method": "Paired mean over the same ensemble seeds within each event, then equal-weight percentile bootstrap over events only; conditional on observed seeds. Incomplete/nonfinite events excluded. No node/time resampling."}
 
 
 def validate_metadata(data, directory, source):
